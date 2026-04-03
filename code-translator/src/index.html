@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Code Translator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:         #0d0f14;
+      --surface:    #161922;
+      --surface2:   #1e2230;
+      --border:     #2a2f3f;
+      --accent:     #7c6af7;
+      --accent2:    #f768a1;
+      --green:      #4ade80;
+      --yellow:     #fbbf24;
+      --text:       #e8eaf0;
+      --muted:      #6b7280;
+      --code-bg:    #111420;
+      --radius:     14px;
+      --radius-sm:  8px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 20px 14px;
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    header h1 span { color: var(--accent); }
+
+    /* ── Input Section ── */
+    .input-section {
+      padding: 20px;
+    }
+
+    .input-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .code-input-wrap {
+      position: relative;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      transition: border-color 0.2s;
+    }
+    .code-input-wrap:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124,106,247,0.15);
+    }
+
+    #codeInput {
+      width: 100%;
+      min-height: 110px;
+      padding: 14px 16px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      resize: vertical;
+      caret-color: var(--accent);
+    }
+
+    #codeInput::placeholder { color: var(--muted); }
+
+    .input-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .detected-lang {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .detected-lang .badge {
+      background: rgba(124,106,247,0.2);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* ── Translate Button ── */
+    #translateBtn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: calc(100% - 40px);
+      margin: 0 20px 20px;
+      padding: 15px;
+      background: linear-gradient(135deg, var(--accent), #9d5cf6);
+      border: none;
+      border-radius: var(--radius);
+      color: white;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #translateBtn:active { opacity: 0.85; transform: scale(0.98); }
+    #translateBtn:disabled { opacity: 0.5; cursor: default; }
+
+    #translateBtn .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    #translateBtn.loading .spinner { display: block; }
+    #translateBtn.loading .btn-text { display: none; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Divider ── */
+    .section-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 20px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .section-divider::before,
+    .section-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Results ── */
+    #results {
+      padding: 0 20px 100px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lang-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      animation: slideUp 0.3s ease both;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .lang-card:nth-child(1) { animation-delay: 0.05s; }
+    .lang-card:nth-child(2) { animation-delay: 0.10s; }
+    .lang-card:nth-child(3) { animation-delay: 0.15s; }
+    .lang-card:nth-child(4) { animation-delay: 0.20s; }
+    .lang-card:nth-child(5) { animation-delay: 0.25s; }
+    .lang-card:nth-child(6) { animation-delay: 0.30s; }
+
+    .lang-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .lang-name {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .lang-icon { font-size: 16px; }
+
+    .copy-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .copy-btn:active { background: rgba(124,106,247,0.2); color: var(--accent); }
+    .copy-btn.copied { color: var(--green); border-color: var(--green); }
+
+    .code-block {
+      padding: 14px;
+      overflow-x: auto;
+      background: var(--code-bg);
+    }
+
+    .code-block pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #c9d1e0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Syntax highlight colors */
+    .kw  { color: #c084fc; }  /* keywords */
+    .fn  { color: #7dd3fc; }  /* functions */
+    .str { color: #86efac; }  /* strings */
+    .num { color: #fbbf24; }  /* numbers */
+    .cm  { color: #4b5563; }  /* comments */
+
+    /* ── Empty state ── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      gap: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      opacity: 0.4;
+    }
+
+    .empty-state p {
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Error state ── */
+    .error-banner {
+      margin: 0 20px 16px;
+      padding: 12px 14px;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: var(--radius-sm);
+      color: #fca5a5;
+      font-size: 13px;
+      display: none;
+    }
+    .error-banner.visible { display: block; }
+
+    /* ── Examples ── */
+    .examples {
+      padding: 0 20px 10px;
+    }
+
+    .examples-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .example-chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      padding: 5px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .chip:active {
+      background: rgba(124,106,247,0.2);
+      border-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⟨/⟩</div>
+  <div>
+    <h1>Code<span>Trans</span></h1>
+  </div>
+</header>
+
+<div class="input-section">
+  <div class="input-label">Enter your code</div>
+  <div class="code-input-wrap">
+    <textarea
+      id="codeInput"
+      placeholder="Paste or type a line of code…&#10;e.g.  print(&quot;Hello, World!&quot;)"
+      spellcheck="false"
+      autocorrect="off"
+      autocapitalize="off"
+    ></textarea>
+    <div class="input-footer">
+      <div class="detected-lang">
+        Detected: <span class="badge" id="detectedLang">—</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="examples">
+  <div class="examples-label">Try an example</div>
+  <div class="example-chips">
+    <div class="chip" data-code='print("Hello, World!")'>Python print</div>
+    <div class="chip" data-code="const x = arr.filter(n => n > 0);">JS filter</div>
+    <div class="chip" data-code="fn add(a: i32, b: i32) -> i32 {">Rust fn</div>
+    <div class="chip" data-code="for i in range(10):">Python loop</div>
+    <div class="chip" data-code="fmt.Println(&quot;hello&quot;)">Go print</div>
+  </div>
+</div>
+
+<button id="translateBtn">
+  <div class="spinner"></div>
+  <span class="btn-text">⟨/⟩ &nbsp;Translate to All Languages</span>
+</button>
+
+<div class="error-banner" id="errorBanner"></div>
+
+<div id="resultsContainer">
+  <div class="empty-state">
+    <div class="empty-icon">🌐</div>
+    <p>Enter a line of code above and hit<br><strong>Translate</strong> to see it in 6+ languages</p>
+  </div>
+</div>
+
+<script>
+  const { invoke } = window.__TAURI__.tauri;
+
+  const inputEl   = document.getElementById('codeInput');
+  const btn       = document.getElementById('translateBtn');
+  const container = document.getElementById('resultsContainer');
+  const detected  = document.getElementById('detectedLang');
+  const errorEl   = document.getElementById('errorBanner');
+
+  // ── Example chips ──────────────────────────────────────────
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      inputEl.value = chip.dataset.code;
+      inputEl.focus();
+      updateDetected();
+    });
+  });
+
+  // ── Live language detection ────────────────────────────────
+  const DETECT_PATTERNS = [
+    [/^\s*print\(|^\s*def |^\s*import |^\s*from |for .+ in range/,   'Python 🐍'],
+    [/^\s*console\.log|^\s*const |^\s*let |^\s*function |=>/,         'JavaScript 🟨'],
+    [/^\s*fn |println!\(|let mut |^\s*use |^\s*pub fn|^\s*impl /,     'Rust 🦀'],
+    [/^\s*System\.out|^\s*public (class|static)|^\s*private |import java/, 'Java ☕'],
+    [/^\s*fmt\.|^\s*func |:=/,                                         'Go 🐹'],
+    [/^\s*#include|^\s*std::|^\s*cout|^\s*printf/,                     'C++ ⚙️'],
+    [/^\s*print\(.*\)\s*$|^\s*var .+:/,                               'Swift 🍎'],
+  ];
+
+  function updateDetected() {
+    const val = inputEl.value.trim();
+    if (!val) { detected.textContent = '—'; return; }
+    for (const [re, lang] of DETECT_PATTERNS) {
+      if (re.test(val)) { detected.textContent = lang; return; }
+    }
+    detected.textContent = 'Unknown';
+  }
+
+  inputEl.addEventListener('input', updateDetected);
+
+  // ── Translate ──────────────────────────────────────────────
+  btn.addEventListener('click', async () => {
+    const code = inputEl.value.trim();
+    if (!code) {
+      shake(inputEl.closest('.code-input-wrap'));
+      return;
+    }
+
+    btn.classList.add('loading');
+    btn.disabled = true;
+    errorEl.classList.remove('visible');
+
+    try {
+      const result = await invoke('translate', { code });
+      renderResults(result);
+    } catch (err) {
+      errorEl.textContent = 'Translation failed: ' + (err?.message || err);
+      errorEl.classList.add('visible');
+    } finally {
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }
+  });
+
+  // Keyboard shortcut: Ctrl/Cmd + Enter
+  inputEl.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') btn.click();
+  });
+
+  // ── Render results ─────────────────────────────────────────
+  function renderResults(data) {
+    const { detected_language, translations } = data;
+    detected.textContent = detected_language;
+
+    if (!translations.length) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🤔</div>
+          <p>Could not detect language.<br>Try a clearer code snippet.</p>
+        </div>`;
+      return;
+    }
+
+    const divider = `<div class="section-divider">Translations (${translations.length})</div>`;
+    const cards = translations.map((t, i) => buildCard(t, i)).join('');
+    container.innerHTML = divider + `<div id="results">${cards}</div>`;
+
+    // Wire copy buttons
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const code = btn.dataset.code;
+        navigator.clipboard.writeText(code).then(() => {
+          btn.textContent = '✓ Copied!';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = '⎘ Copy';
+            btn.classList.remove('copied');
+          }, 2000);
+        });
+      });
+    });
+  }
+
+  function buildCard(t, index) {
+    const safe = escapeHtml(t.code);
+    const highlighted = highlight(safe, t.language);
+    const codeAttr = t.code.replace(/"/g, '&quot;');
+
+    return `
+      <div class="lang-card">
+        <div class="lang-card-header">
+          <div class="lang-name">
+            <span class="lang-icon">${t.icon}</span>
+            ${t.language}
+          </div>
+          <button class="copy-btn" data-code="${codeAttr}">⎘ Copy</button>
+        </div>
+        <div class="code-block">
+          <pre>${highlighted}</pre>
+        </div>
+      </div>`;
+  }
+
+  // ── Tiny syntax highlighter ────────────────────────────────
+  const KW = {
+    JavaScript: /\b(const|let|var|function|return|if|else|for|while|class|import|export|async|await|new|this|typeof|of|in)\b/g,
+    Python:     /\b(def|return|if|elif|else|for|while|class|import|from|in|range|True|False|None|and|or|not|print)\b/g,
+    Rust:       /\b(fn|let|mut|pub|use|mod|impl|struct|enum|match|if|else|for|in|while|return|true|false|self|Self|println)\b/g,
+    Java:       /\b(public|private|protected|static|void|class|return|if|else|for|while|new|import|int|String|boolean|double)\b/g,
+    Go:         /\b(func|var|const|if|else|for|return|import|package|type|struct|interface|make|nil|true|false|fmt)\b/g,
+    'C++':      /\b(int|void|return|if|else|for|while|class|namespace|auto|const|std|cout|cin|endl|include)\b/g,
+    Swift:      /\b(func|var|let|if|else|for|while|return|class|struct|import|true|false|nil|guard|in)\b/g,
+  };
+
+  function highlight(code, lang) {
+    let out = code;
+    // Strings
+    out = out.replace(/(&quot;[^&]*&quot;|&#39;[^&]*&#39;)/g, '<span class="str">$1</span>');
+    // Numbers
+    out = out.replace(/\b(\d+(\.\d+)?)\b/g, '<span class="num">$1</span>');
+    // Keywords
+    const kw = KW[lang];
+    if (kw) out = out.replace(kw, '<span class="kw">$1</span>');
+    // Comments
+    out = out.replace(/(\/\/[^\n]*|#[^\n]*)/g, '<span class="cm">$1</span>');
+    return out;
+  }
+
+  function escapeHtml(s) {
+    return s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function shake(el) {
+    el.style.animation = 'none';
+    el.offsetHeight; // reflow
+    el.style.animation = 'shake 0.3s ease';
+  }
+
+  // Add shake keyframe
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-6px); }
+      60%     { transform: translateX(6px); }
+      80%     { transform: translateX(-3px); }
+    }`;
+  document.head.appendChild(style);
+</script>
+
+</body>
+</html>
